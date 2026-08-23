@@ -81,6 +81,8 @@ PHP                                                                        NEWS
     session.use_strict_mode applies to the built-in handler. (Girgias)
 
 - Sodium:
+  . Added support for the libsodium 1.0.22 KEM APIs (X-Wing and ML-KEM768).
+    (Zachary DuBois)
   . Fixed incorrect parameter name in sodium_add(), sodium_memcmp(), and
     sodium_compare() length-mismatch error messages. (lacatoire)
 
