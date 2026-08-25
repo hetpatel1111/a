@@ -50,20 +50,23 @@ if ($pid) {
 
     function with_data_connection(callable $callback)
     {
-        global $s, $pasv, $pasvs, $host, $port, $ssl;
+        global $s, $pasv, $pasv_listener, $host, $port, $ssl, $bug73457;
 
+        fputs($s, "150 File status okay; about to open data connection\r\n");
+
+        $fs = null;
         if (empty($pasv)) {
-            fputs($s, "150 File status okay; about to open data connection\r\n");
-
             $fs = @stream_socket_client("tcp://$host:$port");
-            if (!$fs) {
-                fputs($s, "425 Can't open data connection\r\n");
-                return false;
-            }
         } else {
-            fputs($s, "125 Data connection already open; transfer starting.\r\n");
+            if (empty($bug73457)) {
+                $fs = stream_socket_accept($pasv_listener, 10);
+                fclose($pasv_listener);
+            }
+        }
 
-            $fs = $pasvs;
+        if (!$fs) {
+            fputs($s, "425 Can't open data connection\r\n");
+            return false;
         }
 
         if (!empty($ssl)) {
@@ -78,7 +81,6 @@ if ($pid) {
             }
         }
 
-        $e = null;
         try {
             $callback($fs);
             if (is_resource($fs)) fclose($fs);
@@ -88,8 +90,9 @@ if ($pid) {
             fputs($s, "451 {$e->getMessage()}\r\n");
         }
 
+        $fs = null;
         $pasv = false;
-        unset($pasvs);
+        $pasv_listener = null;
 
         return true;
     }
@@ -124,8 +127,8 @@ if ($pid) {
                 exit;
             }
 
-            if (!stream_socket_enable_crypto($s, true, STREAM_CRYPTO_METHOD_SSLv23_SERVER)) {
-                die("SSLv23 handshake failed.\n");
+            if (!stream_socket_enable_crypto($s, true, STREAM_CRYPTO_METHOD_TLS_SERVER)) {
+                die("TLS handshake failed.\n");
             }
 
             if (!preg_match('/^PBSZ \d+\r\n$/', $buf = fread($s, 2048))) {
@@ -407,16 +410,16 @@ if ($pid) {
 
             if (empty($bug73457)) {
                 if (!empty($ssl)) {
-                    $soc = stream_socket_server("tcp://127.0.0.1:0", $errno, $errstr, STREAM_SERVER_BIND|STREAM_SERVER_LISTEN, $context);
+                    $pasv_listener = stream_socket_server("tcp://127.0.0.1:0", $errno, $errstr, STREAM_SERVER_BIND|STREAM_SERVER_LISTEN, $context);
                 } else {
-                    $soc = stream_socket_server("tcp://127.0.0.1:0");
+                    $pasv_listener = stream_socket_server("tcp://127.0.0.1:0");
                 }
-                if (!$soc) {
+                if (!$pasv_listener) {
                     echo "$errstr ($errno)\n";
                     die("could not bind passive port\n");
                 }
 
-                $soc_name = stream_socket_get_name($soc, false);
+                $soc_name = stream_socket_get_name($pasv_listener, false);
                 $pasv_port = (int) substr($soc_name, strrpos($soc_name, ':') + 1);
             } else {
                 $pasv_port = 1234;
@@ -425,11 +428,6 @@ if ($pid) {
             $p2 = $pasv_port % ((int) 1 << 8);
             $p1 = ($pasv_port-$p2)/((int) 1 << 8);
             fputs($s, "227 Entering Passive Mode. (127,0,0,1,{$p1},{$p2})\r\n");
-
-            if (empty($bug73457)) {
-                $pasvs = stream_socket_accept($soc,10);
-                fclose($soc);
-            }
 
         } elseif (preg_match('/^EPSV/', $buf, $matches)) {
             fputs($s, "550 Extended passive mode not supported.\r\n");
