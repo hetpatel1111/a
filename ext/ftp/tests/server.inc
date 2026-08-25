@@ -107,7 +107,7 @@ if ($pid) {
     });
 
     fputs($s, "220----- PHP FTP server 0.3 -----\r\n220 Service ready\r\n");
-    $buf = fread($s, 2048);
+    $buf = fgets($s, 2048);
 
     function user_auth($buf) {
         global $user, $s, $ssl, $bug37799;
@@ -131,13 +131,13 @@ if ($pid) {
                 die("TLS handshake failed.\n");
             }
 
-            if (!preg_match('/^PBSZ \d+\r\n$/', $buf = fread($s, 2048))) {
+            if (!preg_match('/^PBSZ \d+\r\n$/', $buf = fgets($s, 2048))) {
                 fputs($s, "501 bogus data\r\n");
                 dump_and_exit($buf);
             }
 
             fputs($s, "200 OK\r\n");
-            $buf = fread($s, 2048);
+            $buf = fgets($s, 2048);
 
             if ($buf !== "PROT P\r\n") {
                 fputs($s, "504 Wrong protection.\r\n");
@@ -146,7 +146,7 @@ if ($pid) {
 
             fputs($s, "200 OK\r\n");
 
-            $buf = fread($s, 2048);
+            $buf = fgets($s, 2048);
         }
 
         if ($buf == "AUTH TLS\r\n") {
@@ -168,7 +168,7 @@ if ($pid) {
         } else {
             fputs($s, "331 User name ok, need password\r\n");
 
-            if (!preg_match('/^PASS (\w+)\r\n$/', $buf = fread($s, 100), $m)) {
+            if (!preg_match('/^PASS (\w+)\r\n$/', $buf = fgets($s, 100), $m)) {
                 fputs($s, "500 Syntax error, command unrecognized.\r\n");
                 dump_and_exit($buf);
             }
@@ -188,7 +188,7 @@ if ($pid) {
     $cwd = '/';
     $num_bogus_cmds = 0;
 
-    while($buf = fread($s, 4098)) {
+    while (false !== ($buf = fgets($s, 4098))) {
         if (!empty($bogus)) {
             fputs($s, "502 Command not implemented (".$num_bogus_cmds++.").\r\n");
 
