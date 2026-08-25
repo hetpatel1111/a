@@ -346,14 +346,12 @@ if ($pid) {
                     });
                     break;
                 case "fgetresume":
-                    with_data_connection(function ($fs) use (&$ascii) {
-                        $transfer_type = $ascii? 'ASCII' : 'BINARY' ;
+                    with_data_connection(function ($fs) {
                         fputs($fs, "Bar\r\n");
                     });
                     break;
                 case "fget_large":
-                    with_data_connection(function ($fs) use (&$ascii) {
-                        $transfer_type = $ascii? 'ASCII' : 'BINARY' ;
+                    with_data_connection(function ($fs) {
                         if ($GLOBALS['rest_pos'] == '5368709119') {
                             fputs($fs, "X");
                         } else {
